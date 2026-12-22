@@ -59,17 +59,17 @@ def _sample_result():
     )
 
 
-def _request(port: int, method: str, path: str, host: str | None = None):
+def _request(port: int, method: str, path: str, host: str | None = None, body: bytes | None = None, headers: dict | None = None):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-    headers = {}
+    req_headers = dict(headers or {})
     if host is not None:
-        headers["Host"] = host
-    conn.request(method, path, headers=headers)
+        req_headers["Host"] = host
+    conn.request(method, path, body=body, headers=req_headers)
     resp = conn.getresponse()
-    body = resp.read()
+    resp_body = resp.read()
     resp_headers = dict(resp.getheaders())
     conn.close()
-    return resp.status, resp_headers, body
+    return resp.status, resp_headers, resp_body
 
 
 def _assert_security_headers(headers: dict, body: bytes):
@@ -115,6 +115,7 @@ def test_wrong_path_404():
             assert status == 404
             _assert_security_headers(headers, body)
             assert token.encode() not in body
+            assert b"Route not indexed" in body
     finally:
         stop_event.set()
         server.shutdown()
@@ -185,3 +186,85 @@ def test_idle_reap():
         elapsed = time.monotonic() - t0
         assert elapsed >= 0.2
         thr.join(timeout=1.0)
+
+
+def test_dashboard_search_security_and_cli():
+    from paperfinder import cli
+
+    server, url, token, stop_event, thread = viewer.start_dashboard_server()
+    port = server.server_address[1]
+    try:
+        assert url == f"http://127.0.0.1:{port}/{token}/"
+        status, headers, body = _request(port, "GET", f"/{token}/")
+        assert status == 200
+        _assert_security_headers(headers, body)
+        html_text = body.decode("utf-8")
+        assert "Search Dashboard" in html_text
+        assert "Calibration Plate" in html_text
+        assert "Skip to search" in html_text
+        assert "Find Papers" in html_text
+        assert "—" not in html_text and "–" not in html_text
+
+        # Empty topic rejected with 400
+        s400, h400, b400 = _request(
+            port, "POST", f"/{token}/search",
+            body=b'{"topic":"   "}',
+            headers={"Content-Type": "application/json"},
+        )
+        assert s400 == 400
+        _assert_security_headers(h400, b400)
+
+        # GET /search rejected with 405
+        s405, h405, b405 = _request(port, "GET", f"/{token}/search")
+        assert s405 == 405
+        _assert_security_headers(h405, b405)
+
+        # Foreign Host rejected with 403 and server stays alive
+        s403, h403, b403 = _request(
+            port, "POST", f"/{token}/search",
+            host="evil.example",
+            body=b'{"topic":"bone loss"}',
+            headers={"Content-Type": "application/json"},
+        )
+        assert s403 == 403
+        _assert_security_headers(h403, b403)
+
+        # Valid search runs pipeline and updates /data.json
+        with patch("paperfinder.viewer.pipeline.run", return_value=_sample_result()) as mock_run:
+            payload = json.dumps({"topic": "bone loss", "sources": ["arxiv"], "top": 5, "explain": True}).encode()
+            s200, h200, b200 = _request(
+                port, "POST", f"/{token}/search",
+                body=payload,
+                headers={"Content-Type": "application/json"},
+            )
+            assert s200 == 200
+            _assert_security_headers(h200, b200)
+            mock_run.assert_called_once()
+            data = json.loads(b200.decode("utf-8"))
+            assert data["papers"][0]["rank"] == 1
+            assert "components" in data["papers"][0]
+
+        sj, hj, bj = _request(port, "GET", f"/{token}/data.json")
+        assert sj == 200
+        _assert_security_headers(hj, bj)
+        assert json.loads(bj.decode("utf-8"))["papers"][0]["doi"] == "10.1000/viewer.1"
+
+        # Oversized body rejected with 413
+        s413, h413, b413 = _request(
+            port, "POST", f"/{token}/search",
+            body=b"a" * 70000,
+            headers={"Content-Type": "application/json"},
+        )
+        assert s413 == 413
+        _assert_security_headers(h413, b413)
+    finally:
+        stop_event.set()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2.0)
+
+    # Bare `paperfinder` launches the dashboard
+    with patch("paperfinder.viewer.serve_dashboard") as mock_dash:
+        assert cli.main([]) == 0
+        mock_dash.assert_called_once()
+        assert mock_dash.call_args.kwargs["open_browser"] is True

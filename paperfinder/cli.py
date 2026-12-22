@@ -10,7 +10,7 @@ from . import calibrate, pipeline, report, viewer
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="paperfinder")
-    g = p.add_mutually_exclusive_group(required=True)
+    g = p.add_mutually_exclusive_group(required=False)
     g.add_argument("--topic")
     g.add_argument("--topic-file")
     g.add_argument("--calibrate", action="store_true", help="Run §5.4 calibration probes")
@@ -37,6 +37,29 @@ def main(argv=None) -> int:
         print(calibrate.format_calibration(data))
         return 0
 
+    # No topic given -> launch the interactive loopback dashboard (§11.3).
+    if args.topic is None and args.topic_file is None:
+        defaults = {
+            "top": args.top,
+            "sources": args.sources,
+            "max_age": args.max_age,
+            "per_source": args.per_source,
+            "seed": args.seed,
+            "email": args.email,
+            "embedder_name": args.embedder,
+            "cache_dir": args.cache_dir,
+            "oa_only": args.oa_only,
+            "resolve_pdf": args.resolve_pdf,
+            "explain": True if not args.explain else args.explain,
+            "cache": args.cache,
+        }
+        viewer.serve_dashboard(
+            open_browser=not args.no_browser,
+            idle_timeout=args.idle_timeout,
+            defaults=defaults,
+        )
+        return 0
+
     try:
         topic = args.topic if args.topic is not None else Path(args.topic_file).read_text("utf-8")
         if not topic.strip():
@@ -54,7 +77,7 @@ def main(argv=None) -> int:
             k: v
             for k, v in vars(args).items()
             if k not in ("topic", "topic_file", "calibrate", "json", "explain",
-                         "serve", "no-browser", "quiet", "idle_timeout", "embedder")
+                         "serve", "no_browser", "quiet", "idle_timeout", "embedder")
         }
         opts["embedder_name"] = args.embedder
         result = pipeline.run(topic, **opts)

@@ -18,9 +18,10 @@ env/
 .ruff_cache/
 .coverage
 
-# paperfinder raw API response cache
+# paperfinder raw API response cache & QA screenshots
 .cache/
 .cache_*/
+.jury/
 
 # OS / editor
 .DS_Store

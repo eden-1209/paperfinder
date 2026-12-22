@@ -4,6 +4,7 @@ Legal, open-access sources only. Full design in [SPEC.md](SPEC.md).
 
     pip install -e ".[embed,dev]"
     pytest
+    paperfinder                                                 # open interactive local dashboard
     paperfinder --topic "bone density loss in astronauts"
     paperfinder --topic "bone density loss in astronauts" --explain --serve
     paperfinder --calibrate
