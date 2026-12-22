@@ -1,0 +1,187 @@
+import http.client
+import json
+import socket
+import threading
+import time
+from unittest.mock import patch
+
+from paperfinder import pipeline, policy, viewer
+from paperfinder.config import Weights
+from paperfinder.sources.base import Paper
+
+
+def _sample_result():
+    p = Paper(
+        title='Microgravity <script>alert("xss")</script> Study',
+        abstract="Bone density loss in astronauts during long spaceflight.",
+        year=2024,
+        venue='<b>Journal</b> "Space"',
+        doi="10.1000/viewer.1",
+        url="javascript:alert(1)",
+        pdf_url="https://oa.example.invalid/paper.pdf",
+        citations=42,
+        source="europepmc",
+        similarity=0.71,
+        anchor_hits=2,
+        score=0.88,
+        components={"relevance": 0.9, "impact": 0.7, "recency": 0.95},
+    )
+    pol = policy.Policy(
+        mode="adaptive",
+        rarity_source="pool",
+        n_anchors=2,
+        anchors=["bone density", "<microgravity>"],
+        r_bar=0.65,
+        target_keep=0.3225,
+        abs_floor=0.35,
+        modz_cut=-2.85,
+        iqr_mult=1.5,
+        effective_cut=0.35,
+        min_anchor_hits=1,
+        weights=Weights(),
+        max_age=30,
+        clamps_fired=[],
+        bound_rule="abs_floor",
+    )
+    return pipeline.Result(
+        query={"topic": "bone <density>", "retrieval_query": "bone density"},
+        policy=pol,
+        papers=[p],
+        diagnostics={
+            "sources": {"europepmc": {"returned": 10}},
+            "filters": {"short_abstract": 2},
+            "removed": {"anchor_gate": 1, "topical_outliers": 1, "duplicates": 0},
+            "after_filters": 8,
+            "final": 1,
+            "embedder": "tfidf",
+            "outlier_rule": "abs_floor",
+        },
+    )
+
+
+def _request(port: int, method: str, path: str, host: str | None = None):
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    headers = {}
+    if host is not None:
+        headers["Host"] = host
+    conn.request(method, path, headers=headers)
+    resp = conn.getresponse()
+    body = resp.read()
+    resp_headers = dict(resp.getheaders())
+    conn.close()
+    return resp.status, resp_headers, body
+
+
+def _assert_security_headers(headers: dict, body: bytes):
+    lower = {k.lower(): v for k, v in headers.items()}
+    assert lower.get("cache-control") == "no-store"
+    assert lower.get("x-content-type-options") == "nosniff"
+    assert int(lower["content-length"]) == len(body)
+
+
+def test_page_escapes_titles():
+    server, url, token, stop_event, thread = viewer.start_server(_sample_result(), explain=True)
+    port = server.server_address[1]
+    try:
+        status, headers, body = _request(port, "GET", f"/{token}/")
+        assert status == 200
+        _assert_security_headers(headers, body)
+        html_text = body.decode("utf-8")
+        assert "<script>alert" not in html_text
+        assert "&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;" in html_text
+        assert "&lt;b&gt;Journal&lt;/b&gt;" in html_text
+        assert "javascript:alert" not in html_text
+        assert "&lt;microgravity&gt;" in html_text
+
+        status_j, headers_j, body_j = _request(port, "GET", f"/{token}/data.json")
+        assert status_j == 200
+        _assert_security_headers(headers_j, body_j)
+        payload = json.loads(body_j.decode("utf-8"))
+        assert payload["papers"][0]["rank"] == 1
+        assert "components" in payload["papers"][0]
+    finally:
+        stop_event.set()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2.0)
+
+
+def test_wrong_path_404():
+    server, _url, token, stop_event, thread = viewer.start_server(_sample_result())
+    port = server.server_address[1]
+    try:
+        for path in ("/", "/wrong-token/", "/wrong-token/data.json", f"/{token}/secret"):
+            status, headers, body = _request(port, "GET", path)
+            assert status == 404
+            _assert_security_headers(headers, body)
+            assert token.encode() not in body
+    finally:
+        stop_event.set()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2.0)
+
+
+def test_foreign_host_403():
+    server, _url, token, stop_event, thread = viewer.start_server(_sample_result())
+    port = server.server_address[1]
+    try:
+        status, headers, body = _request(port, "POST", f"/{token}/shutdown", host="evil.example:1234")
+        assert status == 403
+        _assert_security_headers(headers, body)
+        assert not stop_event.is_set()
+        # Server stays alive and still serves legitimate loopback request
+        ok_status, _, _ = _request(port, "GET", f"/{token}/", host=f"127.0.0.1:{port}")
+        assert ok_status == 200
+    finally:
+        stop_event.set()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2.0)
+
+
+def test_post_shutdown():
+    with patch("paperfinder.viewer.webbrowser.open") as mock_open:
+        server, _url, token, stop_event, thread = viewer.start_server(_sample_result())
+        port = server.server_address[1]
+        # GET shutdown must NOT stop the server (405 Method Not Allowed)
+        get_status, get_headers, get_body = _request(port, "GET", f"/{token}/shutdown")
+        assert get_status == 405
+        _assert_security_headers(get_headers, get_body)
+        assert not stop_event.is_set()
+
+        # POST shutdown stops cleanly
+        post_status, post_headers, post_body = _request(port, "POST", f"/{token}/shutdown")
+        assert post_status == 200
+        _assert_security_headers(post_headers, post_body)
+        assert json.loads(post_body.decode("utf-8")) == {"closed": True}
+        assert stop_event.is_set()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2.0)
+        assert not thread.is_alive()
+        mock_open.assert_not_called()
+
+        # Port refuses connections after close
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            assert sock.connect_ex(("127.0.0.1", port)) != 0
+        finally:
+            sock.close()
+
+
+def test_idle_reap():
+    with patch("paperfinder.viewer.webbrowser.open", return_value=True):
+        t0 = time.monotonic()
+        done = threading.Event()
+
+        def _run():
+            viewer.serve(_sample_result(), open_browser=True, idle_timeout=0.25)
+            done.set()
+
+        thr = threading.Thread(target=_run, daemon=True)
+        thr.start()
+        assert done.wait(timeout=3.0)
+        elapsed = time.monotonic() - t0
+        assert elapsed >= 0.2
+        thr.join(timeout=1.0)

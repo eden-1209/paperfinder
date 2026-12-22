@@ -1,0 +1,28 @@
+# Python / build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Test & tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# paperfinder raw API response cache
+.cache/
+.cache_*/
+
+# OS / editor
+.DS_Store
+*.swp
+*.swo
