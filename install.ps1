@@ -47,6 +47,9 @@
 
     function Test-PythonOk([string]$Exe, [string[]]$PrefixArgs = @()) {
         try {
+            if ($Exe -like '*\Microsoft\WindowsApps\*') {
+                return $false
+            }
             & $Exe @PrefixArgs -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" *> $null
             return ($LASTEXITCODE -eq 0)
         } catch {
@@ -61,13 +64,28 @@
             @{ Exe = 'py'; Args = @('-3.11') },
             @{ Exe = 'py'; Args = @('-3.10') },
             @{ Exe = 'py'; Args = @('-3') },
-            @{ Exe = 'python3'; Args = @() },
-            @{ Exe = 'python'; Args = @() }
+            @{ Exe = 'python'; Args = @() },
+            @{ Exe = 'python3'; Args = @() }
         )
         foreach ($c in $candidates) {
-            if (Get-Command $c.Exe -ErrorAction SilentlyContinue) {
-                if (Test-PythonOk $c.Exe $c.Args) {
-                    return $c
+            foreach ($cmdInfo in @(Get-Command $c.Exe -All -ErrorAction SilentlyContinue)) {
+                if ($cmdInfo.Source -and ($cmdInfo.Source -notlike '*\Microsoft\WindowsApps\*')) {
+                    if (Test-PythonOk $cmdInfo.Source $c.Args) {
+                        return @{ Exe = $cmdInfo.Source; Args = $c.Args }
+                    }
+                }
+            }
+        }
+        # Probe standard python.org per-user and system install locations directly.
+        $roots = @($env:LOCALAPPDATA, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }
+        foreach ($root in $roots) {
+            foreach ($ver in @('313', '312', '311', '310')) {
+                $p = Join-Path $root "Programs\Python\Python$ver\python.exe"
+                $p2 = Join-Path $root "Python$ver\python.exe"
+                foreach ($cand in @($p, $p2)) {
+                    if ((Test-Path $cand) -and (Test-PythonOk $cand @())) {
+                        return @{ Exe = $cand; Args = @() }
+                    }
                 }
             }
         }
@@ -95,12 +113,14 @@
         & uv tool install --force --reinstall --python $PyTarget "paperfinder[embed] @ $ArchiveUrl"
         if ($LASTEXITCODE -eq 0) {
             try { & uv tool update-shell *> $null } catch { }
+            Ensure-UserPathEntry $LocalBin
             return $true
         }
         Write-Warning 'Optional model2vec extra failed; installing base Paperfinder (uses built-in NumPy TF-IDF)...'
         & uv tool install --force --reinstall --python $PyTarget "paperfinder @ $ArchiveUrl"
         if ($LASTEXITCODE -eq 0) {
             try { & uv tool update-shell *> $null } catch { }
+            Ensure-UserPathEntry $LocalBin
             return $true
         }
         return $false
@@ -170,10 +190,10 @@
     $cmd = $null
     if ($env:UV_TOOL_BIN_DIR -and (Test-Path (Join-Path $env:UV_TOOL_BIN_DIR 'paperfinder.exe'))) {
         $cmd = Join-Path $env:UV_TOOL_BIN_DIR 'paperfinder.exe'
-    } elseif (Get-Command 'paperfinder' -ErrorAction SilentlyContinue) {
-        $cmd = (Get-Command 'paperfinder').Source
     } elseif (Test-Path (Join-Path $LocalBin 'paperfinder.exe')) {
         $cmd = Join-Path $LocalBin 'paperfinder.exe'
+    } elseif (Get-Command 'paperfinder' -ErrorAction SilentlyContinue) {
+        $cmd = (Get-Command 'paperfinder' -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     } elseif (Test-Path (Join-Path $VenvDir 'Scripts\paperfinder.exe')) {
         $cmd = Join-Path $VenvDir 'Scripts\paperfinder.exe'
     }
