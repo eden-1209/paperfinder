@@ -107,32 +107,44 @@ _CSS = f"""
 }}
 :root {{
   color-scheme: light dark;
-  --ground: #EAEEEB;
+  --ground: #DFE8E5;
   --surface: #F6F8F6;
   --surface-alt: #DCE3DE;
   --ink: #0E1715;
-  --muted: #22312C;
-  --placeholder: #354742;
-  --line: #BDC8C3;
-  --line-strong: #788B85;
+  --muted: #202F2A;
+  --placeholder: #31443E;
+  --line: oklch(0.35 0.04 172 / 0.14);
+  --line-strong: oklch(0.35 0.05 172 / 0.30);
   --accent: #095A4C;
   --accent-deep: #053A30;
   --accent-fg: #F6F8F6;
-  --accent-soft: #CDE2DC;
+  --accent-soft: oklch(0.55 0.09 172 / 0.16);
   --warn: #8F4600;
   --warn-fg: #FFFFFF;
   --err: #921818;
   --err-soft: #FCE8E8;
   --impact: #523687;
   --recency: #8A5200;
-  --band-a: oklch(0.45 0.08 174 / 0.20);
-  --band-b: oklch(0.56 0.10 165 / 0.30);
-  --glow-a: oklch(0.76 0.07 172 / 0.20);
-  --glow-b: oklch(0.82 0.04 166 / 0.18);
+  --band-a: oklch(0.45 0.08 174 / 0.22);
+  --band-b: oklch(0.56 0.10 165 / 0.34);
+  --glow-a: oklch(0.68 0.12 172 / 0.36);
+  --glow-b: oklch(0.78 0.09 195 / 0.30);
+  --glow-c: oklch(0.76 0.09 285 / 0.22);
+  --glow-d: oklch(0.84 0.09 78 / 0.20);
+  --glass-bg: oklch(0.985 0.008 168 / 0.56);
+  --glass-bg-strong: oklch(0.99 0.006 168 / 0.68);
+  --glass-hover: oklch(0.99 0.006 168 / 0.72);
+  --glass-ctrl: oklch(1 0 0 / 0.46);
+  --glass-border: oklch(1 0 0 / 0.74);
+  --glass-rim-hi: oklch(1 0 0 / 0.92);
+  --glass-rim-lo: oklch(0.30 0.05 172 / 0.10);
+  --glass-shadow: 0 12px 32px oklch(0.20 0.04 175 / 0.09), 0 2px 6px oklch(0.20 0.04 175 / 0.05);
+  --glass-sheen: oklch(1 0 0 / 0.24);
   --f-display: "Iowan Old Style", "New York", "Baskerville", Georgia, serif;
   --f-sans: "Avenir Next", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
   --f-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --r: 2px;
+  --r: 14px;
+  --r-sm: 8px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --gutter: clamp(16px, 2.8vw, 38px);
   --t-display: clamp(2rem, 1.15rem + 2.95vw, 3.35rem);
@@ -141,54 +153,76 @@ _CSS = f"""
 }}
 @media (prefers-color-scheme: dark) {{
   :root:not([data-theme="light"]) {{
-    --ground: #0B1110;
+    --ground: #070D0C;
     --surface: #121B19;
     --surface-alt: #1B2825;
-    --ink: #E9EFEA;
-    --muted: #D0E0D9;
-    --placeholder: #BDD2C9;
-    --line: #273833;
-    --line-strong: #4F6861;
+    --ink: #ECF2ED;
+    --muted: #D4E4DD;
+    --placeholder: #C0D6CD;
+    --line: oklch(1 0 0 / 0.10);
+    --line-strong: oklch(1 0 0 / 0.24);
     --accent: #52DAC0;
     --accent-deep: #80EBCE;
     --accent-fg: #061411;
-    --accent-soft: #16352F;
+    --accent-soft: oklch(0.76 0.12 172 / 0.18);
     --warn: #F0AE4A;
     --warn-fg: #120E06;
     --err: #FF8C8C;
     --err-soft: #381719;
     --impact: #BBA3E8;
     --recency: #F0BA58;
-    --band-a: oklch(0.76 0.12 174 / 0.18);
-    --band-b: oklch(0.82 0.13 166 / 0.30);
-    --glow-a: oklch(0.42 0.08 172 / 0.24);
-    --glow-b: oklch(0.32 0.05 166 / 0.20);
+    --band-a: oklch(0.76 0.12 174 / 0.20);
+    --band-b: oklch(0.82 0.13 166 / 0.32);
+    --glow-a: oklch(0.46 0.14 172 / 0.38);
+    --glow-b: oklch(0.38 0.11 215 / 0.34);
+    --glow-c: oklch(0.40 0.11 290 / 0.24);
+    --glow-d: oklch(0.46 0.11 65 / 0.18);
+    --glass-bg: oklch(0.19 0.022 172 / 0.50);
+    --glass-bg-strong: oklch(0.21 0.024 172 / 0.62);
+    --glass-hover: oklch(0.24 0.025 172 / 0.64);
+    --glass-ctrl: oklch(1 0 0 / 0.08);
+    --glass-border: oklch(1 0 0 / 0.18);
+    --glass-rim-hi: oklch(1 0 0 / 0.30);
+    --glass-rim-lo: oklch(0 0 0 / 0.36);
+    --glass-shadow: 0 14px 38px oklch(0 0 0 / 0.44), 0 2px 8px oklch(0 0 0 / 0.26);
+    --glass-sheen: oklch(1 0 0 / 0.08);
   }}
 }}
 :root[data-theme="dark"] {{
   color-scheme: dark;
-  --ground: #0B1110;
+  --ground: #070D0C;
   --surface: #121B19;
   --surface-alt: #1B2825;
-  --ink: #E9EFEA;
-  --muted: #D0E0D9;
-  --placeholder: #BDD2C9;
-  --line: #273833;
-  --line-strong: #4F6861;
+  --ink: #ECF2ED;
+  --muted: #D4E4DD;
+  --placeholder: #C0D6CD;
+  --line: oklch(1 0 0 / 0.10);
+  --line-strong: oklch(1 0 0 / 0.24);
   --accent: #52DAC0;
   --accent-deep: #80EBCE;
   --accent-fg: #061411;
-  --accent-soft: #16352F;
+  --accent-soft: oklch(0.76 0.12 172 / 0.18);
   --warn: #F0AE4A;
   --warn-fg: #120E06;
   --err: #FF8C8C;
   --err-soft: #381719;
   --impact: #BBA3E8;
   --recency: #F0BA58;
-  --band-a: oklch(0.76 0.12 174 / 0.18);
-  --band-b: oklch(0.82 0.13 166 / 0.30);
-  --glow-a: oklch(0.42 0.08 172 / 0.24);
-  --glow-b: oklch(0.32 0.05 166 / 0.20);
+  --band-a: oklch(0.76 0.12 174 / 0.20);
+  --band-b: oklch(0.82 0.13 166 / 0.32);
+  --glow-a: oklch(0.46 0.14 172 / 0.38);
+  --glow-b: oklch(0.38 0.11 215 / 0.34);
+  --glow-c: oklch(0.40 0.11 290 / 0.24);
+  --glow-d: oklch(0.46 0.11 65 / 0.18);
+  --glass-bg: oklch(0.19 0.022 172 / 0.50);
+  --glass-bg-strong: oklch(0.21 0.024 172 / 0.62);
+  --glass-hover: oklch(0.24 0.025 172 / 0.64);
+  --glass-ctrl: oklch(1 0 0 / 0.08);
+  --glass-border: oklch(1 0 0 / 0.18);
+  --glass-rim-hi: oklch(1 0 0 / 0.30);
+  --glass-rim-lo: oklch(0 0 0 / 0.36);
+  --glass-shadow: 0 14px 38px oklch(0 0 0 / 0.44), 0 2px 8px oklch(0 0 0 / 0.26);
+  --glass-sheen: oklch(1 0 0 / 0.08);
 }}
 :root[data-theme="light"] {{
   color-scheme: light;
@@ -199,7 +233,6 @@ html {{
   background-color: var(--ground);
   color: var(--ink);
   scroll-behavior: smooth;
-  transition: background-color 0.35s var(--ease), color 0.35s var(--ease);
 }}
 body {{
   margin: 0;
@@ -211,11 +244,56 @@ body {{
   line-height: 1.5;
   background-color: var(--ground);
   background-image:
-    radial-gradient(at 88% 12%, var(--glow-a), transparent 48%),
-    radial-gradient(at 10% 82%, var(--glow-b), transparent 46%),
-    url("{_GRAIN_DATA_URI}");
+    radial-gradient(at 88% 12%, var(--glow-a), transparent 46%),
+    radial-gradient(at 10% 82%, var(--glow-b), transparent 48%),
+    radial-gradient(at 52% 28%, var(--glow-c), transparent 44%),
+    radial-gradient(at 72% 88%, var(--glow-d), transparent 42%);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}}
+/* Drifting optical caustic backdrop for liquid-glass refraction */
+.glass-backdrop {{
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}}
+.orb {{
+  position: absolute;
+  border-radius: 999px;
+  will-change: transform;
+}}
+.orb-1 {{
+  width: 58vw; height: 58vw; max-width: 760px; max-height: 760px;
+  top: -16vw; right: -8vw;
+  background: radial-gradient(circle, var(--glow-a), transparent 68%);
+  animation: orb-drift-a 26s ease-in-out infinite;
+}}
+.orb-2 {{
+  width: 52vw; height: 52vw; max-width: 680px; max-height: 680px;
+  bottom: -14vw; left: -10vw;
+  background: radial-gradient(circle, var(--glow-b), transparent 68%);
+  animation: orb-drift-b 32s ease-in-out infinite;
+}}
+.orb-3 {{
+  width: 44vw; height: 44vw; max-width: 560px; max-height: 560px;
+  top: 28%; left: 30%;
+  background: radial-gradient(circle, var(--glow-c), transparent 66%);
+  animation: orb-drift-c 38s ease-in-out infinite;
+}}
+@keyframes orb-drift-a {{
+  0%, 100% {{ transform: translate3d(0, 0, 0) scale(1); }}
+  50% {{ transform: translate3d(-5vw, 4vh, 0) scale(1.08); }}
+}}
+@keyframes orb-drift-b {{
+  0%, 100% {{ transform: translate3d(0, 0, 0) scale(1); }}
+  50% {{ transform: translate3d(6vw, -5vh, 0) scale(1.06); }}
+}}
+@keyframes orb-drift-c {{
+  0%, 100% {{ transform: translate3d(0, 0, 0) scale(1); }}
+  50% {{ transform: translate3d(-4vw, -3vh, 0) scale(1.12); }}
 }}
 ::selection {{ background: var(--accent); color: var(--accent-fg); }}
 ::placeholder {{ color: var(--placeholder); opacity: 1; }}
@@ -243,27 +321,53 @@ body {{
   padding-inline: var(--gutter);
 }}
 
-/* Corner registration crosshairs: signature optical-plate geometry */
+/* Liquid Glass panel: frost + translucency + specular rim + anti-banding grain */
 .plate-frame {{
   position: relative;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid var(--glass-border);
   border-radius: var(--r);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-rim-hi), inset 0 -1px 0 var(--glass-rim-lo);
+  transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
 }}
-.plate-frame::before, .plate-frame::after {{
+.plate-frame::before {{
   content: "";
   position: absolute;
-  width: 9px;
-  height: 9px;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(145deg, var(--glass-rim-hi), transparent 40%, transparent 62%, var(--glass-rim-hi));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
   pointer-events: none;
-  border-color: var(--line-strong);
-  border-style: solid;
+  z-index: 2;
 }}
-.plate-frame::before {{ top: -1px; left: -1px; border-width: 1.5px 0 0 1.5px; }}
-.plate-frame::after {{ bottom: -1px; right: -1px; border-width: 0 1.5px 1.5px 0; }}
+.plate-frame::after {{
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: url("{_GRAIN_DATA_URI}");
+  opacity: 0.75;
+  pointer-events: none;
+  z-index: 0;
+}}
+.plate-frame > * {{ position: relative; z-index: 1; }}
 
-/* Top bar */
-.topbar {{ border-bottom: 1px solid var(--line); background: var(--ground); }}
+/* Sticky frosted Liquid Glass navigation bar */
+.topbar {{
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  backdrop-filter: blur(16px) saturate(165%);
+  box-shadow: inset 0 -1px 0 var(--glass-rim-lo), 0 4px 18px oklch(0.2 0.04 175 / 0.06);
+}}
 .topbar-inner {{
   display: flex;
   align-items: center;
@@ -317,9 +421,10 @@ body {{
   gap: 7px;
   min-height: 36px;
   padding: 0 14px;
-  border-radius: var(--r);
+  border-radius: var(--r-sm);
   border: 1px solid var(--line-strong);
-  background-color: var(--surface);
+  background-color: var(--glass-ctrl);
+  box-shadow: inset 0 1px 0 var(--glass-rim-hi);
   color: var(--ink);
   font-family: var(--f-sans);
   font-size: 13px;
@@ -370,6 +475,7 @@ body {{
   background-color: var(--btn-accent);
   color: var(--accent-fg);
   border-color: var(--accent);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.30), 0 4px 14px oklch(0.32 0.08 172 / 0.20);
   font-size: 14px;
 }}
 @media (hover: hover) {{
@@ -392,7 +498,7 @@ body {{
   font-size: 12px;
   color: var(--ink);
   border-color: var(--line-strong);
-  background-color: var(--surface);
+  background-color: var(--glass-ctrl);
 }}
 @media (hover: hover) {{
   .btn-stop:hover:not(:disabled) {{ background-color: var(--warn); color: var(--warn-fg); border-color: var(--warn); }}
@@ -405,6 +511,7 @@ body {{
   background-color: var(--accent);
   color: var(--accent-fg);
   border-color: var(--accent);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.28), 0 3px 10px oklch(0.32 0.08 172 / 0.18);
 }}
 @media (hover: hover) {{
   .btn-pdf:hover:not(:disabled) {{
@@ -423,7 +530,7 @@ body {{
   font-size: 12px;
   font-family: var(--f-mono);
   color: var(--ink);
-  background-color: var(--surface);
+  background-color: var(--glass-ctrl);
 }}
 @media (hover: hover) {{
   .btn-theme:hover:not(:disabled) {{
@@ -495,6 +602,41 @@ main {{ flex: 1; padding-block: 6px 8px; }}
 .hero-plate {{
   grid-column: 8 / 13;
   padding: 7px 13px 6px;
+  overflow: hidden;
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+}}
+@media (hover: hover) {{
+  .hero-plate:hover {{
+    transform: translateY(-2px);
+    box-shadow: 0 18px 42px oklch(0.20 0.04 175 / 0.13), inset 0 1px 0 var(--glass-rim-hi), inset 0 -1px 0 var(--glass-rim-lo);
+  }}
+}}
+/* Single hero Liquid Glass refraction layer (bends caustics behind crisp SVG text) */
+.hero-plate-lens {{
+  position: absolute !important;
+  inset: -12px;
+  z-index: 0 !important;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 18% 12%, var(--glow-a), transparent 58%),
+    radial-gradient(ellipse at 86% 88%, var(--glow-c), transparent 56%);
+  filter: url(#liquid-lens);
+  opacity: 0.72;
+}}
+.hero-plate-sheen {{
+  position: absolute !important;
+  inset: 0;
+  z-index: 0 !important;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 28%, var(--glass-sheen) 48%, transparent 64%);
+  transform: translateX(-110%) skewX(-14deg);
+  animation: glass-sheen 16s ease-in-out infinite;
+}}
+@keyframes glass-sheen {{
+  0%, 72%, 100% {{ transform: translateX(-115%) skewX(-14deg); }}
+  36% {{ transform: translateX(115%) skewX(-14deg); }}
 }}
 .plate-head {{
   display: flex;
@@ -636,9 +778,10 @@ textarea {{
   font-size: 14.5px;
   line-height: 1.44;
   color: var(--ink);
-  background: var(--surface-alt);
+  background: var(--glass-ctrl);
   border: 1px solid var(--line);
-  border-radius: var(--r);
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 1px 0 var(--glass-rim-hi);
   transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background-color 0.2s var(--ease);
 }}
 textarea:focus-visible {{
@@ -667,9 +810,10 @@ textarea:focus-visible {{
   font-size: 12px;
   font-weight: 500;
   color: var(--ink);
-  background: var(--surface-alt);
-  border: 1px solid transparent;
-  border-radius: var(--r);
+  background: var(--glass-ctrl);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 1px 0 var(--glass-rim-hi);
   cursor: pointer;
   white-space: nowrap;
   transition: transform 0.22s var(--ease), border-color 0.2s var(--ease), background-color 0.2s var(--ease);
@@ -714,8 +858,9 @@ textarea:focus-visible {{
   height: 33px;
   padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--surface-alt);
+  border-radius: var(--r-sm);
+  background: var(--glass-ctrl);
+  box-shadow: inset 0 1px 0 var(--glass-rim-hi);
   color: var(--ink);
   font-family: var(--f-sans);
   font-size: 13px;
@@ -818,9 +963,10 @@ textarea:focus-visible {{
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
-  background: var(--surface-alt);
+  background: var(--glass-ctrl);
   border: 1px solid var(--line);
-  border-radius: var(--r);
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 1px 0 var(--glass-rim-hi);
 }}
 .param input[type="email"] {{ font-family: var(--f-sans); }}
 .select-wrap {{ position: relative; }}
@@ -962,7 +1108,7 @@ kbd {{
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   padding: 4px 14px 4px;
-  background: var(--surface-alt);
+  background: var(--glass-ctrl);
   border-bottom: 1px solid var(--line);
 }}
 .track-axis::before {{
@@ -982,7 +1128,7 @@ kbd {{
   gap: 6px;
   width: fit-content;
   padding-right: 8px;
-  background: var(--surface-alt);
+  background: transparent;
   font-family: var(--f-mono);
   font-size: 11px;
   font-weight: 700;
@@ -1089,9 +1235,12 @@ kbd {{
 .glossary {{
   margin: 7px 0 9px;
   padding: 0;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-sm);
+  box-shadow: 0 6px 20px oklch(0.20 0.04 175 / 0.06), inset 0 1px 0 var(--glass-rim-hi);
   overflow: hidden;
 }}
 .glossary summary {{
@@ -1347,26 +1496,37 @@ mark.q-match {{
 }}
 .copy-chip:focus-visible {{ outline: 2px solid var(--accent); outline-offset: 2px; }}
 .venue-name {{ font-style: italic; }}
+#papers-list, .glass-sheet {{
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-rim-hi);
+  overflow: hidden;
+  margin-top: 8px;
+}}
 .paper-row {{
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) 84px;
   gap: 8px 16px;
   padding: 11px 14px;
-  background: var(--surface);
+  background: transparent;
   border-bottom: 1px solid var(--line);
   border-left: 2px solid transparent;
   align-items: start;
   transition: background-color 0.2s var(--ease), border-left-color 0.2s var(--ease);
 }}
-.paper-row:focus-within {{ background: var(--surface-alt); border-left-color: var(--accent); }}
-.paper-row.is-highlighted {{ background: var(--surface-alt); border-left-color: var(--accent); }}
+.paper-row:last-child {{ border-bottom: none; }}
+.paper-row:focus-within {{ background: var(--glass-ctrl); border-left-color: var(--accent); }}
+.paper-row.is-highlighted {{ background: var(--glass-ctrl); border-left-color: var(--accent); }}
 .paper-row.is-pulsed {{ box-shadow: inset 0 0 0 1px var(--accent); }}
 .paper-row.animate-in {{
   animation: node-rise 0.22s var(--ease) both;
   animation-delay: calc(var(--i, 0) * 20ms);
 }}
 @media (hover: hover) {{
-  .paper-row:hover {{ background: var(--surface-alt); border-left-color: var(--accent); }}
+  .paper-row:hover {{ background: var(--glass-ctrl); border-left-color: var(--accent); }}
   .paper-row:hover mark.match {{ background: var(--accent); color: var(--accent-fg); border-bottom-color: var(--accent-deep); }}
 }}
 .paper-row.is-highlighted mark.match, .paper-row:focus-within mark.match {{
@@ -1495,7 +1655,7 @@ mark.match {{
 }}
 
 /* Footer */
-footer {{ border-top: 1px solid var(--line); padding-block: 6px; font-size: 11.5px; color: var(--muted); background: var(--ground); }}
+footer {{ border-top: 1px solid var(--glass-border); padding-block: 6px; font-size: 11.5px; color: var(--muted); background: var(--glass-bg); }}
 .footer-inner {{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; }}
 .mono-inline {{ font-family: var(--f-mono); font-variant-numeric: tabular-nums; }}
 .mobile-snap-note {{
@@ -1530,7 +1690,7 @@ footer {{ border-top: 1px solid var(--line); padding-block: 6px; font-size: 11.5
 }}
 
 @media (max-width: 960px) and (min-width: 641px) {{
-  .hero-plate {{ max-width: 520px; width: 100%; justify-self: center; }}
+  .hero-plate {{ width: 100%; max-width: none; }}
   .params-grid {{ grid-template-columns: repeat(6, minmax(0, 1fr)); }}
   .params-grid .param {{ grid-column: span 2; }}
   .params-grid .param-emb {{ grid-column: 1 / 3; }}
@@ -1614,11 +1774,29 @@ footer {{ border-top: 1px solid var(--line); padding-block: 6px; font-size: 11.5
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }}
+  .orb, .hero-plate-sheen {{ animation: none !important; }}
+  .hero-plate-lens {{ filter: none !important; }}
   .info-reveal .info-node, .info-reveal .info-icon, .info-reveal .conn-line,
   .paper-row.animate-in, .paper-dot.animate-in, .ruler-pulse {{ animation: none !important; opacity: 1 !important; transform: none !important; stroke-dashoffset: 0 !important; }}
   .ruler-pulse {{ opacity: 0 !important; }}
   .btn:hover:not(:disabled), .btn-primary:hover:not(:disabled) .btn-arrow,
-  .sample-btn:hover, .toggle-pill:hover, .opt-toggle:hover {{ transform: none !important; }}
+  .sample-btn:hover, .toggle-pill:hover, .opt-toggle:hover, .hero-plate:hover {{ transform: none !important; }}
+}}
+
+@media (prefers-reduced-transparency: reduce) {{
+  .glass-backdrop, .hero-plate-lens, .hero-plate-sheen, .plate-frame::after {{ display: none !important; }}
+  .plate-frame, .hero-plate, .topbar, .glossary, #papers-list, .glass-sheet, footer {{
+    background: var(--surface) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }}
+  .topbar {{ background: var(--ground) !important; }}
+}}
+
+@supports not (backdrop-filter: blur(1px)) {{
+  .plate-frame, .hero-plate, .topbar, .glossary, #papers-list, .glass-sheet {{
+    background: var(--surface);
+  }}
 }}
 """
 
@@ -2078,6 +2256,25 @@ def _glossary_html() -> str:
     )
 
 
+def _glass_backdrop_html() -> str:
+    """Inline SVG liquid-glass refraction filter + gentle optical caustic orbs (zero network calls)."""
+    return (
+        '<svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none">'
+        '<defs><filter id="liquid-lens" x="-10%" y="-10%" width="120%" height="120%">'
+        '<feTurbulence type="fractalNoise" baseFrequency="0.008 0.014" numOctaves="2" seed="7" result="n">'
+        '<animate attributeName="baseFrequency" dur="18s" '
+        'values="0.008 0.014;0.012 0.009;0.008 0.014" repeatCount="indefinite"/>'
+        '</feTurbulence>'
+        '<feDisplacementMap in="SourceGraphic" in2="n" scale="14" xChannelSelector="R" yChannelSelector="G"/>'
+        '</filter></defs></svg>'
+        '<div class="glass-backdrop" aria-hidden="true">'
+        '<div class="orb orb-1"></div>'
+        '<div class="orb orb-2"></div>'
+        '<div class="orb orb-3"></div>'
+        '</div>'
+    )
+
+
 def render_404_html() -> bytes:
     """Centered, composed zero-leak 404 calibration plate."""
     doc = f"""<!doctype html>
@@ -2086,6 +2283,7 @@ def render_404_html() -> bytes:
 {_head("Paperfinder: Route not indexed", "Requested path does not match the active local Paperfinder session.")}
 </head>
 <body>
+{_glass_backdrop_html()}
 <header class="topbar">
   <div class="shell topbar-inner">
     <span class="brand">{_BRAND_MARK}<span>Paperfinder</span></span>
@@ -2331,6 +2529,7 @@ def render_results_html(
 {_head(title_str, f"Ranked open-access literature results for {_truncate_words(topic_display, 90)}", canonical_url=canonical_url, og_image_url=og_img_url)}
 </head>
 <body>
+{_glass_backdrop_html()}
 <a class="skip-link" href="#main-content">Skip to results</a>
 <header class="topbar">
   <div class="shell topbar-inner">
@@ -2354,6 +2553,8 @@ def render_results_html(
       <div class="query-chips" aria-label="Retrieval query terms">{query_terms_html}<button id="copy-query-btn" class="copy-chip" type="button" data-query="{_esc(topic_raw)}">Copy query</button></div>
     </div>
     <div class="plate-frame hero-plate">
+      <div class="hero-plate-lens" aria-hidden="true"></div>
+      <div class="hero-plate-sheen" aria-hidden="true"></div>
       <div class="plate-head">
         <span class="plate-title">Calibration Plate</span>
         <span id="plate-mode" class="plate-mode">{_esc(mode_default)}</span>
@@ -2595,6 +2796,7 @@ def render_dashboard_html(
 {_head("Paperfinder: Search Dashboard", "Local open-access academic paper finder using adaptive keyword-driven rarity and similarity thresholds.", canonical_url=canonical_url, og_image_url=og_img_url)}
 </head>
 <body>
+{_glass_backdrop_html()}
 <a class="skip-link" href="#topic-input">Skip to search</a>
 
 <header class="topbar">
@@ -2621,6 +2823,8 @@ def render_dashboard_html(
       <div id="hero-query-chips" class="query-chips hidden" aria-label="Retrieval query terms"></div>
     </div>
     <div id="hero-plate" class="plate-frame hero-plate">
+      <div class="hero-plate-lens" aria-hidden="true"></div>
+      <div class="hero-plate-sheen" aria-hidden="true"></div>
       <div class="plate-head">
         <span class="plate-title">Calibration Plate</span>
         <span id="plate-mode" class="plate-mode">standby / {_esc(embedder_val)}</span>
@@ -3459,7 +3663,7 @@ def render_dashboard_html(
       return;
     }}
 
-    const cardsWrap = el("div");
+    const cardsWrap = el("div", "glass-sheet");
     const rowNodes = [];
     papers.forEach(function(row, idx) {{
       const art = el("article", reduceMotion ? "paper-row" : "paper-row animate-in");
