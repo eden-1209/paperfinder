@@ -10,10 +10,15 @@ dependencies = ["numpy"]
 
 [project.optional-dependencies]
 embed = ["model2vec"]
+injuries = ["pandas", "kagglehub"]
 dev = ["pytest"]
 
 [project.scripts]
 paperfinder = "paperfinder.cli:main"
+football-injuries = "filter_football_injuries:main"
+
+[tool.setuptools]
+py-modules = ["filter_football_injuries"]
 
 [tool.setuptools.packages.find]
 include = ["paperfinder*"]

@@ -53,6 +53,14 @@ def test_map_columns_accepts_kaggle_v2_and_variant_headers():
         "Cruciate ligament tear",
         "fatigue fracture",
         "Knee surgery",
+        "Ankle surgery",
+        "Injury to abdominal muscles",
+        "Abdominal muscle strain",
+        "Muscle fatigue during match",
+        "Inguinal hernia sustained in training",
+        "Pneumothorax from collision",
+        "Lung contusion in game",
+        "Sports hernia",
     ],
 )
 def test_keeps_valid_athletic_injuries(label: str):
@@ -88,6 +96,12 @@ def test_keeps_valid_athletic_injuries(label: str):
         ({"Injury": "Balance disorder"}, "unrelated_clinical_disease"),
         ({"Injury": "Circulation problems"}, "unrelated_clinical_disease"),
         ({"Injury": "Intestinal surgery"}, "unrelated_clinical_disease"),
+        ({"Injury": "Muscle fatigue"}, "ambiguous_without_active_play_cause"),
+        ({"Injury": "surgery"}, "ambiguous_without_active_play_cause"),
+        ({"Injury": "Inguinal hernia"}, "ambiguous_without_active_play_cause"),
+        ({"Injury": "Abdominal problems"}, "ambiguous_without_active_play_cause"),
+        ({"Injury": "Pneumothorax"}, "ambiguous_without_active_play_cause"),
+        ({"Injury": "Lung contusion"}, "ambiguous_without_active_play_cause"),
         ({"league": "NFL", "club": "Chiefs"}, "unrelated_sport_or_nfl"),
         ({"league": "MLS", "club": "Inter Miami"}, "outside_big_five_european_leagues"),
     ],
@@ -100,6 +114,51 @@ def test_excludes_per_spec_rules(row: dict, expected_reason: str):
     )
     assert kept.empty
     assert excluded["exclusion_reason"].tolist() == [expected_reason]
+
+
+def test_cross_club_repeat_entries_collapsed_by_default():
+    df = _make_df(
+        [
+            {
+                "player_name": "Aaron Ramsdale",
+                "Injury": "Finger injury",
+                "injury_from_parsed": "11/11/2024",
+                "injury_until_parsed": "12/20/2024",
+                "Days": "40 days",
+                "Games missed": 6,
+                "club": "Southampton",
+                "Season": "24/25",
+            },
+            {
+                "player_name": "Aaron Ramsdale",
+                "Injury": "Finger injury",
+                "injury_from_parsed": "11/11/2024",
+                "injury_until_parsed": "12/20/2024",
+                "Days": "40 days",
+                "Games missed": 6,
+                "club": "Arsenal",
+                "Season": "24/25",
+            },
+        ]
+    )
+    cols = mod.map_columns(df)
+    kept, excluded = mod.clean_and_sort(
+        df, cols, ["season", "league", "days", "games_missed"], [True, True, False, False]
+    )
+    assert len(kept) == 1
+    assert kept.iloc[0]["club"] == "Arsenal"
+    assert excluded["exclusion_reason"].tolist() == ["duplicate_cross_club_entry"]
+    assert excluded.iloc[0]["club"] == "Southampton"
+
+    kept_all, excl_all = mod.clean_and_sort(
+        df,
+        cols,
+        ["season", "league", "days", "games_missed"],
+        [True, True, False, False],
+        dedupe_transfer_entries=False,
+    )
+    assert len(kept_all) == 2
+    assert excl_all.empty
 
 
 def test_methodology_comparison_exception_retains_cross_sport_row():

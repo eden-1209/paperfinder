@@ -185,6 +185,29 @@ NON_INJURY_RE = re.compile("|".join(NON_INJURY_ABSENCE_PATTERNS), flags=re.IGNOR
 UNRELATED_SPORTS_RE = re.compile("|".join(UNRELATED_SPORTS_PATTERNS), flags=re.IGNORECASE)
 CLINICAL_DISEASE_RE = re.compile("|".join(CLINICAL_DISEASE_PATTERNS), flags=re.IGNORECASE)
 
+# Rule D: Ambiguous / non-specific conditions dropped unless explicitly caused
+# while actively playing the sport.
+AMBIGUOUS_UNLESS_ACTIVE_PLAY_PATTERNS: List[str] = [
+    r"\b(?:muscle|muscular)\s+fatigue\b",
+    r"^\s*surgery\s*$",
+    r"\binguinal\s+hernia\b",
+    r"\babdominal\s+problems?\b",
+    r"\bpneumothorax\b",
+    r"\blung\s+contusion\b",
+]
+ACTIVE_PLAY_CAUSE_RE: Pattern[str] = re.compile(
+    r"\b(?:"
+    r"(?:during|in|from)\s+(?:a\s+|the\s+)?(?:match|game|play|training|practice|session|collision|tackle|challenge|sprint)|"
+    r"while\s+playing|"
+    r"(?:match|training|in[- ]game|on[- ]pitch|on[- ]field|sports?)[- ](?:induced|related|caused|sustained)|"
+    r"sports?\s+hernia|"
+    r"contact\s+injury|"
+    r"collision"
+    r")\b",
+    flags=re.IGNORECASE,
+)
+AMBIGUOUS_RE = re.compile("|".join(AMBIGUOUS_UNLESS_ACTIVE_PLAY_PATTERNS), flags=re.IGNORECASE)
+
 
 # ---------------------------------------------------------------------------
 # 2. Loading & Schema Normalization
@@ -288,6 +311,10 @@ def classify_row(row: pd.Series, cols: Dict[str, Optional[str]]) -> Optional[str
     if CLINICAL_DISEASE_RE.search(injury_text):
         return "unrelated_clinical_disease"
 
+    # Rule D: Ambiguous conditions dropped unless explicitly caused in active play
+    if AMBIGUOUS_RE.search(injury_text) and not ACTIVE_PLAY_CAUSE_RE.search(injury_text):
+        return "ambiguous_without_active_play_cause"
+
     return None
 
 
@@ -303,13 +330,71 @@ def _coerce_numeric_series(series: pd.Series) -> pd.Series:
     return pd.to_numeric(extracted, errors="coerce")
 
 
+def _collapse_repeat_intervals(
+    kept: pd.DataFrame,
+    cols: Dict[str, Optional[str]],
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Keep one entry per (player, injury, start_date, end_date) interval.
+
+    Players who move clubs mid-injury appear twice in the raw dataset with
+    identical dates, days, and games missed. Extra rows are returned with an
+    explicit `exclusion_reason` for auditing.
+    """
+    key_roles = ("player", "injury", "start_date", "end_date")
+    if not all(cols.get(role) for role in key_roles):
+        return kept, kept.iloc[0:0].assign(exclusion_reason=pd.Series(dtype="string"))
+
+    # Sort canonically first so the retained representative club row is deterministic.
+    tie_break_cols = [cols[k] for k in ("season", "league", "club") if cols.get(k)]
+    ordered = kept.sort_values(
+        by=tie_break_cols,
+        ascending=True,
+        na_position="last",
+        kind="mergesort",
+    ) if tie_break_cols else kept
+
+    norm_cols = pd.DataFrame(index=ordered.index)
+    for role in ("player", "injury"):
+        col = cols[role]
+        assert col is not None
+        norm_cols[role] = ordered[col].astype("string").str.strip().str.lower().fillna("")
+    for role in ("start_date", "end_date"):
+        col = cols[role]
+        assert col is not None
+        norm_cols[role] = ordered[col].dt.strftime("%Y-%m-%d").fillna("")
+
+    key_names = list(key_roles)
+    has_full_key = (norm_cols["player"] != "") & (norm_cols["injury"] != "") & (norm_cols["start_date"] != "")
+    is_dup = has_full_key & norm_cols.duplicated(subset=key_names, keep="first")
+
+    if not is_dup.any():
+        return kept, kept.iloc[0:0].assign(exclusion_reason=pd.Series(dtype="string"))
+
+    dup_rows = ordered.loc[is_dup].copy()
+    club_col = cols.get("club")
+    if club_col:
+        club_norm = ordered[club_col].astype("string").str.strip().str.lower().fillna("")
+        group_clubs = club_norm.groupby([norm_cols[k] for k in key_names]).transform("nunique")
+        dup_reasons = group_clubs.loc[is_dup].map(
+            lambda n: "duplicate_cross_club_entry" if n > 1 else "duplicate_injury_interval"
+        )
+        dup_rows["exclusion_reason"] = dup_reasons
+    else:
+        dup_rows["exclusion_reason"] = "duplicate_injury_interval"
+
+    unique_kept = ordered.loc[~is_dup].copy()
+    return unique_kept, dup_rows
+
+
 def clean_and_sort(
     df: pd.DataFrame,
     cols: Dict[str, Optional[str]],
     sort_by: List[str],
     ascending: List[bool],
+    *,
+    dedupe_transfer_entries: bool = True,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Coerce numeric/date fields, split kept vs. excluded records, and sort."""
+    """Coerce numeric/date fields, split kept vs. excluded records, dedupe, and sort."""
     work = df.copy()
 
     # Coerce numeric columns cleanly (handles strings such as '43 days' in Kaggle v2)
@@ -329,6 +414,11 @@ def clean_and_sort(
 
     excluded = work[work["exclusion_reason"].notna()].copy()
     kept = work[work["exclusion_reason"].isna()].drop(columns=["exclusion_reason"]).copy()
+
+    if dedupe_transfer_entries and not kept.empty:
+        kept, transfer_dups = _collapse_repeat_intervals(kept, cols)
+        if not transfer_dups.empty:
+            excluded = pd.concat([excluded, transfer_dups], ignore_index=True)
 
     # Resolve requested sort columns against actual dataset headers
     resolved_sort_cols = [cols[k] for k in sort_by if cols.get(k)]
@@ -380,8 +470,12 @@ def print_audit_report(
             print("\nRetained Records by League:")
             print(kept[cols["league"]].value_counts().to_string())
 
+        if cols["season"]:
+            print("\nRetained Records by Season:")
+            print(kept[cols["season"]].value_counts().sort_index().to_string())
 
-def main() -> None:
+
+def main(argv: Optional[List[str]] = None) -> None:
     parser = argparse.ArgumentParser(
         description="Filter and sort European Football Injuries (2020-2025) Kaggle records."
     )
@@ -405,11 +499,16 @@ def main() -> None:
         help="Output CSV path for excluded records with exclusion_reason.",
     )
     parser.add_argument(
+        "--keep-repeat-intervals",
+        action="store_true",
+        help="Keep repeated entries for the same player/injury/date interval when moving clubs mid-injury.",
+    )
+    parser.add_argument(
         "--deduplicate",
         action="store_true",
         help="Optionally drop exact duplicate rows after filtering.",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     csv_path = resolve_dataset_path(args.input)
     df = pd.read_csv(csv_path)
@@ -420,6 +519,7 @@ def main() -> None:
         cols=cols,
         sort_by=["season", "league", "days", "games_missed"],
         ascending=[True, True, False, False],
+        dedupe_transfer_entries=not args.keep_repeat_intervals,
     )
 
     if args.deduplicate:
