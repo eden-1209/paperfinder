@@ -26,21 +26,38 @@ irm https://raw.githubusercontent.com/eden-1209/paperfinder/feat/kaggle-football
 ## Usage after installing
 
 ```sh
-# Auto-download from Kaggle, filter, dedupe mid-injury club transfers, and sort
+# Launch the interactive Liquid Glass loopback dashboard (auto-downloads from Kaggle)
 football-injuries
 
-# Or use a local CSV file
+# Launch dashboard with a local CSV (add --no-browser in headless environments)
+football-injuries --input "full_dataset_thesis - 1.csv" --serve
+
+# Headless CSV export only (no browser/server)
 football-injuries --input "full_dataset_thesis - 1.csv" \
   --output "european_football_injuries_clean.csv" \
-  --audit-output "european_football_injuries_excluded_audit.csv"
+  --audit-output "european_football_injuries_excluded_audit.csv" \
+  --export-only
 ```
 
 ### Flags
 - `--input PATH` — local CSV path (omit to auto-download from Kaggle via `kagglehub`).
+- `--serve` — launch the interactive local dashboard (also the default when run with no export flags).
+- `--export-only` — write CSV outputs and exit without launching the dashboard.
+- `--no-browser` — print the local dashboard URL instead of opening a browser tab.
+- `--idle-timeout SECONDS` — auto-shut down idle dashboard server (default: `1800`).
 - `--output PATH` — retained athletic injuries CSV (default: `european_football_injuries_clean.csv`).
 - `--audit-output PATH` — excluded rows CSV with `exclusion_reason` (default: `european_football_injuries_excluded_audit.csv`).
 - `--keep-repeat-intervals` — disable default collapsing of repeated `(player, injury, start_date, end_date)` rows logged under multiple clubs when a player transfers mid-injury.
 - `--deduplicate` — also drop exact whole-row duplicates after filtering.
+
+## Dashboard features
+Built on the `paperfinder` Liquid Glass loopback viewer skeleton (`127.0.0.1:0`, unguessable session token, strict CSP, zero external requests, Light/Dark/Auto theme toggle):
+- Live retention funnel plate and KPI summary strip.
+- Instant search, Big Five league pills, season pills, position/injury/reason dropdowns, min/max days filters, and clickable column sorting.
+- Live rule toggles (`Collapse club transfers`, `Drop ambiguous labels`) that re-filter the full dataset in memory.
+- Interactive clickable charts (Top Athletic Injuries by records or days missed, By League, By Season, Exclusion Audit Breakdown).
+- Player history drawer showing every kept and excluded/repeat entry for any clicked player.
+- One-click downloads for `Clean CSV`, `Audit CSV`, and `JSON summary`.
 
 ## Exclusion rules
 1. **Non-injury absences (`non_injury_absence`):** COVID-19/coronavirus, quarantine/isolation, flu/illness/infections, `Mononucleation`, rest, fitness, suspensions, card bans, doping, personal/family reasons, international duty, unknown labels.
@@ -52,5 +69,3 @@ football-injuries --input "full_dataset_thesis - 1.csv" \
 ## Outputs & sorting
 - `european_football_injuries_clean.csv` — sorted by `Season` (asc), `league` (asc), `Days` (desc), and `Games missed` (desc).
 - `european_football_injuries_excluded_audit.csv` — every excluded and collapsed row with its `exclusion_reason`.
-
-*(Interactive dashboard planned as a follow-up.)*

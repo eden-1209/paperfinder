@@ -278,7 +278,12 @@ def _cell_str(row: pd.Series, col: Optional[str]) -> str:
     return str(val).strip()
 
 
-def classify_row(row: pd.Series, cols: Dict[str, Optional[str]]) -> Optional[str]:
+def classify_row(
+    row: pd.Series,
+    cols: Dict[str, Optional[str]],
+    *,
+    drop_ambiguous: bool = True,
+) -> Optional[str]:
     """
     Return an exclusion reason string if the row should be excluded,
     or None if the row is a valid European football athletic injury.
@@ -312,7 +317,7 @@ def classify_row(row: pd.Series, cols: Dict[str, Optional[str]]) -> Optional[str
         return "unrelated_clinical_disease"
 
     # Rule D: Ambiguous conditions dropped unless explicitly caused in active play
-    if AMBIGUOUS_RE.search(injury_text) and not ACTIVE_PLAY_CAUSE_RE.search(injury_text):
+    if drop_ambiguous and AMBIGUOUS_RE.search(injury_text) and not ACTIVE_PLAY_CAUSE_RE.search(injury_text):
         return "ambiguous_without_active_play_cause"
 
     return None
@@ -393,6 +398,7 @@ def clean_and_sort(
     ascending: List[bool],
     *,
     dedupe_transfer_entries: bool = True,
+    drop_ambiguous: bool = True,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Coerce numeric/date fields, split kept vs. excluded records, dedupe, and sort."""
     work = df.copy()
@@ -410,7 +416,9 @@ def clean_and_sort(
             work[col] = pd.to_datetime(work[col], format="mixed", errors="coerce")
 
     # Apply exclusion logic
-    work["exclusion_reason"] = work.apply(lambda r: classify_row(r, cols), axis=1)
+    work["exclusion_reason"] = work.apply(
+        lambda r: classify_row(r, cols, drop_ambiguous=drop_ambiguous), axis=1
+    )
 
     excluded = work[work["exclusion_reason"].notna()].copy()
     kept = work[work["exclusion_reason"].isna()].drop(columns=["exclusion_reason"]).copy()
@@ -489,14 +497,16 @@ def main(argv: Optional[List[str]] = None) -> None:
     parser.add_argument(
         "--output",
         type=str,
-        default="european_football_injuries_clean.csv",
-        help="Output CSV path for cleaned & sorted athletic injury records.",
+        default=None,
+        help="Output CSV path for cleaned & sorted athletic injury records "
+             "(default when exporting: european_football_injuries_clean.csv).",
     )
     parser.add_argument(
         "--audit-output",
         type=str,
-        default="european_football_injuries_excluded_audit.csv",
-        help="Output CSV path for excluded records with exclusion_reason.",
+        default=None,
+        help="Output CSV path for excluded records with exclusion_reason "
+             "(default when exporting: european_football_injuries_excluded_audit.csv).",
     )
     parser.add_argument(
         "--keep-repeat-intervals",
@@ -508,31 +518,68 @@ def main(argv: Optional[List[str]] = None) -> None:
         action="store_true",
         help="Optionally drop exact duplicate rows after filtering.",
     )
+    parser.add_argument(
+        "--serve",
+        action="store_true",
+        help="Launch the interactive local dashboard (also the default when no export flags are given).",
+    )
+    parser.add_argument(
+        "--export-only",
+        action="store_true",
+        help="Write CSV files and print the audit report without launching the dashboard.",
+    )
+    parser.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="Print the dashboard URL instead of opening a browser window.",
+    )
+    parser.add_argument(
+        "--idle-timeout",
+        type=int,
+        default=1800,
+        help="Seconds before an idle dashboard server shuts down automatically (default: 1800).",
+    )
     args = parser.parse_args(argv)
 
     csv_path = resolve_dataset_path(args.input)
     df = pd.read_csv(csv_path)
     cols = map_columns(df)
 
-    kept, excluded = clean_and_sort(
-        df=df,
-        cols=cols,
-        sort_by=["season", "league", "days", "games_missed"],
-        ascending=[True, True, False, False],
-        dedupe_transfer_entries=not args.keep_repeat_intervals,
-    )
+    explicit_export = bool(args.export_only or args.output or args.audit_output)
+    has_cli_export_intent = bool(explicit_export or args.input or args.deduplicate or args.keep_repeat_intervals)
+    launch_dashboard = bool(args.serve or (not args.export_only and not has_cli_export_intent))
 
-    if args.deduplicate:
-        before = len(kept)
-        kept = kept.drop_duplicates().reset_index(drop=True)
-        print(f"Removed {before - len(kept):,} exact duplicate rows.")
+    if explicit_export or not launch_dashboard:
+        out_path = args.output or "european_football_injuries_clean.csv"
+        audit_path = args.audit_output or "european_football_injuries_excluded_audit.csv"
+        kept, excluded = clean_and_sort(
+            df=df,
+            cols=cols,
+            sort_by=["season", "league", "days", "games_missed"],
+            ascending=[True, True, False, False],
+            dedupe_transfer_entries=not args.keep_repeat_intervals,
+        )
+        if args.deduplicate:
+            before = len(kept)
+            kept = kept.drop_duplicates().reset_index(drop=True)
+            print(f"Removed {before - len(kept):,} exact duplicate rows.")
 
-    kept.to_csv(args.output, index=False)
-    excluded.to_csv(args.audit_output, index=False)
+        kept.to_csv(out_path, index=False)
+        excluded.to_csv(audit_path, index=False)
 
-    print_audit_report(len(df), kept, excluded, cols)
-    print(f"\nSaved cleaned dataset : {args.output}")
-    print(f"Saved exclusion audit : {args.audit_output}")
+        print_audit_report(len(df), kept, excluded, cols)
+        print(f"\nSaved cleaned dataset : {out_path}")
+        print(f"Saved exclusion audit : {audit_path}")
+
+    if launch_dashboard:
+        import injury_viewer
+
+        injury_viewer.serve_dashboard(
+            df,
+            source_label=str(csv_path),
+            open_browser=not args.no_browser,
+            idle_timeout=args.idle_timeout,
+        )
 
 
 if __name__ == "__main__":

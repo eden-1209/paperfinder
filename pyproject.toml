@@ -18,7 +18,7 @@ paperfinder = "paperfinder.cli:main"
 football-injuries = "filter_football_injuries:main"
 
 [tool.setuptools]
-py-modules = ["filter_football_injuries"]
+py-modules = ["filter_football_injuries", "injury_viewer", "injury_dashboard_ui"]
 
 [tool.setuptools.packages.find]
 include = ["paperfinder*"]
