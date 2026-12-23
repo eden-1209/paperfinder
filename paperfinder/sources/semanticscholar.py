@@ -36,6 +36,12 @@ def parse_s2_json(data: bytes) -> list[Paper]:
         url = safe_http_url(item.get("url")) or (f"https://doi.org/{doi}" if doi else "")
         is_retracted = "retraction" in pub_type.lower() or "retracted" in pub_type.lower()
 
+        authors = [
+            text.clean(a.get("name"))
+            for a in (item.get("authors") or [])
+            if isinstance(a, dict) and text.clean(a.get("name"))
+        ]
+
         papers.append(Paper(
             title=title,
             abstract=abstract,
@@ -50,6 +56,7 @@ def parse_s2_json(data: bytes) -> list[Paper]:
             language="",
             is_retracted=is_retracted,
             is_oa=is_oa,
+            authors=authors,
         ))
     return papers
 

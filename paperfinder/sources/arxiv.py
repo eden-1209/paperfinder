@@ -46,6 +46,11 @@ def parse_arxiv_xml(data: bytes) -> list[Paper]:
             pdf_url = url.replace("/abs/", "/pdf/", 1)
         doi = text.norm_doi(entry.findtext(f"{_ARXIV}doi"))
         venue = text.clean(entry.findtext(f"{_ARXIV}journal_ref")) or "arXiv"
+        authors = [
+            text.clean(a.findtext(f"{_ATOM}name"))
+            for a in entry.findall(f"{_ATOM}author")
+        ]
+        authors = [a for a in authors if a]
         if not title:
             continue
         papers.append(Paper(
@@ -62,6 +67,7 @@ def parse_arxiv_xml(data: bytes) -> list[Paper]:
             language="",
             is_retracted=False,
             is_oa=True,
+            authors=authors,
         ))
     return papers
 

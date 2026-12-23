@@ -64,6 +64,11 @@ def parse_openalex_json(data: bytes) -> list[Paper]:
             or safe_http_url(item.get("id"))
             or ""
         )
+        authors = [
+            text.clean((a.get("author") or {}).get("display_name"))
+            for a in (item.get("authorships") or [])
+            if isinstance(a, dict) and text.clean((a.get("author") or {}).get("display_name"))
+        ]
         papers.append(Paper(
             title=title,
             abstract=abstract,
@@ -78,6 +83,7 @@ def parse_openalex_json(data: bytes) -> list[Paper]:
             language=language,
             is_retracted=is_retracted,
             is_oa=is_oa or bool(pdf_url),
+            authors=authors,
         ))
     return papers
 

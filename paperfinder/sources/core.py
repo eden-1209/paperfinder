@@ -48,6 +48,12 @@ def parse_core_json(data: bytes) -> list[Paper]:
         elif not url and pdf_url:
             url = pdf_url
 
+        authors = [
+            text.clean(a.get("name"))
+            for a in (item.get("authors") or [])
+            if isinstance(a, dict) and text.clean(a.get("name"))
+        ]
+
         papers.append(Paper(
             title=title,
             abstract=abstract,
@@ -62,6 +68,7 @@ def parse_core_json(data: bytes) -> list[Paper]:
             language=language,
             is_retracted=False,
             is_oa=True,
+            authors=authors,
         ))
     return papers
 

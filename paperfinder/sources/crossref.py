@@ -60,6 +60,14 @@ def parse_crossref_json(data: bytes) -> list[Paper]:
         rel = item.get("relation") or {}
         is_retracted = bool(rel.get("is-retracted-by"))
 
+        authors = []
+        for a in item.get("author") or []:
+            if not isinstance(a, dict):
+                continue
+            name = text.clean(f"{a.get('given', '')} {a.get('family', '')}" or a.get("name", ""))
+            if name:
+                authors.append(name)
+
         papers.append(Paper(
             title=title,
             abstract=abstract,
@@ -74,6 +82,7 @@ def parse_crossref_json(data: bytes) -> list[Paper]:
             language=language,
             is_retracted=is_retracted,
             is_oa=is_oa,
+            authors=authors,
         ))
     return papers
 

@@ -226,3 +226,43 @@ def test_cli_exit_codes_and_calibrate():
     assert cli.main(["--calibrate", "--embedder", "tfidf"]) == 0
     with patch("paperfinder.sources.base.http_get_with_status", return_value=(None, "503")):
         assert cli.main(["--topic", "bone density", "--sources", "arxiv", "--quiet"]) == 3
+
+
+def test_authors_parsing_across_sources():
+    ax = parse_arxiv_xml(b"""<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+      <entry><id>http://arxiv.org/abs/2401.1</id><published>2024-01-01T00:00:00Z</published>
+      <title>T</title><summary>S</summary>
+      <author><name>Ada Lovelace</name></author><author><name>Alan Turing</name></author>
+      </entry></feed>""")
+    assert ax[0].authors == ["Ada Lovelace", "Alan Turing"]
+
+    ep = parse_europepmc_json(json.dumps({
+        "resultList": {"result": [{"title": "T", "authorString": "Zhang W, Smith J."}]}
+    }).encode())
+    assert ep[0].authors == ["Zhang W", "Smith J"]
+
+    cr = parse_crossref_json(json.dumps({
+        "message": {"items": [{"title": ["T"], "author": [{"given": "Grace", "family": "Hopper"}]}]}
+    }).encode())
+    assert cr[0].authors == ["Grace Hopper"]
+
+    dj = parse_doaj_json(json.dumps({
+        "results": [{"bibjson": {"title": "T", "author": [{"name": "Marie Curie"}]}}]
+    }).encode())
+    assert dj[0].authors == ["Marie Curie"]
+
+    oa = parse_openalex_json(json.dumps({
+        "results": [{"display_name": "T", "authorships": [{"author": {"display_name": "Katherine Johnson"}}]}]
+    }).encode())
+    assert oa[0].authors == ["Katherine Johnson"]
+
+    s2 = parse_s2_json(json.dumps({
+        "data": [{"title": "T", "authors": [{"name": "Linus Pauling"}]}]
+    }).encode())
+    assert s2[0].authors == ["Linus Pauling"]
+
+    co = parse_core_json(json.dumps({
+        "results": [{"title": "T", "authors": [{"name": "Rosalind Franklin"}]}]
+    }).encode())
+    assert co[0].authors == ["Rosalind Franklin"]

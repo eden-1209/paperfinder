@@ -268,3 +268,60 @@ def test_dashboard_search_security_and_cli():
         assert cli.main([]) == 0
         mock_dash.assert_called_once()
         assert mock_dash.call_args.kwargs["open_browser"] is True
+
+
+def test_og_image_authors_highlights_and_meta():
+    from paperfinder import dashboard_ui
+
+    res = _sample_result()
+    res.papers[0].authors = ["Alice <img src=x onerror=alert(1)>", "Bob Smith", "Cara Lee", "Dan Wu"]
+    res.papers[0].abstract = "Bone density loss under <script>bad()</script> conditions."
+    res.policy.anchors = ["bone density"]
+    server, url, token, stop_event, thread = viewer.start_server(res, explain=True)
+    port = server.server_address[1]
+    try:
+        status_og, headers_og, body_og = _request(port, "GET", f"/{token}/og.png")
+        assert status_og == 200
+        _assert_security_headers(headers_og, body_og)
+        assert {k.lower(): v for k, v in headers_og.items()}["content-type"] == "image/png"
+        assert body_og.startswith(b"\x89PNG\r\n\x1a\n")
+
+        # Wrong token path must NOT expose og.png
+        s404_og, _, _ = _request(port, "GET", "/wrong/og.png")
+        assert s404_og == 404
+
+        status, headers, body = _request(port, "GET", f"/{token}/")
+        assert status == 200
+        html_text = body.decode("utf-8")
+        assert f'<link rel="canonical" href="{url}">' in html_text
+        assert f'property="og:image" content="{url}og.png"' in html_text
+        assert "Alice &lt;img src=x onerror=alert(1)&gt;, Bob Smith, Cara Lee et al." in html_text
+        assert '<mark class="match">Bone density</mark>' in html_text
+        assert "<script>bad()" not in html_text
+        assert "—" not in html_text and "–" not in html_text
+
+        # Concise title strips dangling stopwords
+        assert dashboard_ui._concise_title("bone density loss and microgravity in astronauts during spaceflight") == (
+            "Paperfinder: Bone density loss and microgravity"
+        )
+        # Display cleanup helpers
+        assert dashboard_ui._clean_venue("Advanced science (Weinheim, Baden-Wurttemberg, Germany)") == "Advanced Science"
+        assert dashboard_ui._clean_venue("NPJ microgravity") == "NPJ Microgravity"
+        assert dashboard_ui._format_cites(1) == "1 cite"
+        assert dashboard_ui._format_cites(12) == "12 cites"
+        centered = dashboard_ui._snippet(
+            "Abstract " + ("intro filler words " * 20) + "target microgravity signal continues here.",
+            limit=90,
+            anchors=["microgravity"],
+        )
+        assert not centered.lower().startswith("abstract ")
+        assert "microgravity" in centered.lower()
+        # 404 page has no dashes or token leaks
+        err_html = dashboard_ui.render_404_html().decode("utf-8")
+        assert "—" not in err_html and "–" not in err_html
+        assert token not in err_html
+    finally:
+        stop_event.set()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2.0)

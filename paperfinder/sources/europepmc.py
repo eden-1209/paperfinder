@@ -66,6 +66,17 @@ def parse_europepmc_json(data: bytes) -> list[Paper]:
         else:
             url = ""
 
+        author_list = (item.get("authorList") or {}).get("author") or []
+        authors = []
+        for a in author_list:
+            if not isinstance(a, dict):
+                continue
+            name = text.clean(a.get("fullName") or f"{a.get('firstName', '')} {a.get('lastName', '')}")
+            if name:
+                authors.append(name)
+        if not authors and item.get("authorString"):
+            authors = [text.clean(x) for x in str(item["authorString"]).rstrip(".").split(",") if text.clean(x)]
+
         papers.append(Paper(
             title=title,
             abstract=abstract,
@@ -80,6 +91,7 @@ def parse_europepmc_json(data: bytes) -> list[Paper]:
             language=language,
             is_retracted=is_retracted,
             is_oa=is_oa,
+            authors=authors,
         ))
     return papers
 

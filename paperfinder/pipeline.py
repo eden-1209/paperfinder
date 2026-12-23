@@ -23,6 +23,7 @@ class Result:
     policy: policy_mod.Policy | None = None
     papers: list[Paper] = field(default_factory=list)
     diagnostics: dict = field(default_factory=dict)
+    dropped_sims: list[float] = field(default_factory=list, repr=False)
 
 
 def _parse_source_names(sources) -> list[str]:
@@ -198,10 +199,12 @@ def run(topic: str, **options) -> Result:
         after_gate_idx.append(i)
 
     topical_outliers_dropped = 0
+    dropped_sims: list[float] = []
     surviving_idx: list[int] = []
     for i in after_gate_idx:
         if eligible[i].similarity < pol.effective_cut:
             topical_outliers_dropped += 1
+            dropped_sims.append(round(float(eligible[i].similarity), 4))
             continue
         surviving_idx.append(i)
 
@@ -267,7 +270,13 @@ def run(topic: str, **options) -> Result:
         "all_sources_failed": all_sources_failed,
     }
 
-    return Result(query=query_info, policy=pol, papers=ranked_papers, diagnostics=diagnostics)
+    return Result(
+        query=query_info,
+        policy=pol,
+        papers=ranked_papers,
+        diagnostics=diagnostics,
+        dropped_sims=dropped_sims,
+    )
 
 
 def find(topic: str, **options) -> list[Paper]:

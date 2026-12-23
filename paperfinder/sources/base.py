@@ -27,6 +27,7 @@ class Paper:
     language: str = ""
     is_retracted: bool = False
     is_oa: bool = False
+    authors: list[str] = field(default_factory=list)
     similarity: float = 0.0
     anchor_hits: int = 0
     score: float = 0.0

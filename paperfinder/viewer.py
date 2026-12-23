@@ -42,12 +42,12 @@ def _parse_host_header(raw_host: str | None) -> str | None:
     return h.lower()
 
 
-def _render_html(result, token: str, explain: bool = False) -> bytes:
-    return dashboard_ui.render_results_html(result, token, explain=explain)
+def _render_html(result, token: str, explain: bool = False, canonical_url: str = "") -> bytes:
+    return dashboard_ui.render_results_html(result, token, explain=explain, canonical_url=canonical_url)
 
 
-def _render_dashboard_html(token: str, defaults: dict) -> bytes:
-    return dashboard_ui.render_dashboard_html(token, defaults)
+def _render_dashboard_html(token: str, defaults: dict, canonical_url: str = "") -> bytes:
+    return dashboard_ui.render_dashboard_html(token, defaults, canonical_url=canonical_url)
 
 
 class _ViewerServer(ThreadingHTTPServer):
@@ -71,7 +71,7 @@ def _send_response(
     handler.send_header(
         "Content-Security-Policy",
         "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-        "connect-src 'self'; img-src data:",
+        "connect-src 'self'; img-src 'self' data:",
     )
     if extra:
         for k, v in extra.items():
@@ -101,14 +101,16 @@ def start_server(
 ) -> tuple[_ViewerServer, str, str, threading.Event, threading.Thread]:
     """Start the static loopback viewer server and return (server, url, token, stop_event, thread)."""
     token = secrets.token_urlsafe(16)
-    page_bytes = _render_html(result, token, explain=explain)
     json_bytes = report.to_json(result, explain=explain).encode("utf-8")
+    og_bytes = dashboard_ui.OG_RESULTS_PNG_BYTES or dashboard_ui.OG_PNG_BYTES
     stop_event = threading.Event()
     activity = {"ts": time.monotonic()}
     activity_lock = threading.Lock()
+    page_holder: dict[str, bytes] = {}
 
     html_path = f"/{token}/"
     json_path = f"/{token}/data.json"
+    og_path = f"/{token}/og.png"
     shutdown_path = f"/{token}/shutdown"
 
     class Handler(BaseHTTPRequestHandler):
@@ -133,10 +135,12 @@ def start_server(
             path = self.path.split("?", 1)[0]
             if path == html_path:
                 self._touch()
-                _send_response(self, 200, page_bytes, "text/html; charset=utf-8")
+                _send_response(self, 200, page_holder["html"], "text/html; charset=utf-8")
             elif path == json_path:
                 self._touch()
                 _send_response(self, 200, json_bytes, "application/json; charset=utf-8")
+            elif path == og_path and og_bytes:
+                _send_response(self, 200, og_bytes, "image/png")
             elif path == shutdown_path:
                 _send_response(self, 405, b"Method Not Allowed", "text/plain; charset=utf-8", {"Allow": "POST"})
             else:
@@ -159,10 +163,11 @@ def start_server(
             _send_response(self, 404, b"", "text/html; charset=utf-8")
 
     server = _bind_loopback(Handler)
-    server._activity = activity  # type: ignore[attr-defined]
-    server._activity_lock = activity_lock  # type: ignore[attr-defined]
     host, port = server.server_address[:2]
     url = f"http://{host}:{port}{html_path}"
+    page_holder["html"] = _render_html(result, token, explain=explain, canonical_url=url)
+    server._activity = activity  # type: ignore[attr-defined]
+    server._activity_lock = activity_lock  # type: ignore[attr-defined]
 
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
     thread.start()
@@ -177,16 +182,18 @@ def start_dashboard_server(
     """Start the interactive loopback search dashboard server."""
     cfg = dict(defaults or {})
     token = secrets.token_urlsafe(16)
-    page_bytes = _render_dashboard_html(token, cfg)
+    og_bytes = dashboard_ui.OG_PNG_BYTES
     stop_event = threading.Event()
     activity = {"ts": time.monotonic()}
     activity_lock = threading.Lock()
     state_lock = threading.Lock()
     search_lock = threading.Lock()
     state = {"latest_json": b'{"query":{},"policy":{},"papers":[],"diagnostics":{}}'}
+    page_holder: dict[str, bytes] = {}
 
     html_path = f"/{token}/"
     json_path = f"/{token}/data.json"
+    og_path = f"/{token}/og.png"
     search_path = f"/{token}/search"
     shutdown_path = f"/{token}/shutdown"
     allowed_sources = set(SOURCE_NAMES)
@@ -278,8 +285,13 @@ def start_dashboard_server(
                     res = pipeline.run(topic, **opts)
                     pure_bytes = report.to_json(res, explain=explain).encode("utf-8")
                     ui_dict = report.to_dict(res, explain=explain)
+                    ui_dict["_dropped_sims"] = list(getattr(res, "dropped_sims", []) or [])
+                    ui_anchors = list(res.policy.anchors) if res.policy else []
                     for row, paper_obj in zip(ui_dict.get("papers") or [], res.papers or []):
-                        row["snippet"] = dashboard_ui._snippet(getattr(paper_obj, "abstract", ""))
+                        row["snippet"] = dashboard_ui._snippet(
+                            getattr(paper_obj, "abstract", ""), anchors=ui_anchors
+                        )
+                        row["authors"] = dashboard_ui._format_authors(getattr(paper_obj, "authors", None))
                     out_bytes = json.dumps(ui_dict, indent=2, ensure_ascii=False).encode("utf-8")
                     with state_lock:
                         state["latest_json"] = pure_bytes
@@ -302,12 +314,14 @@ def start_dashboard_server(
             path = self.path.split("?", 1)[0]
             if path == html_path:
                 self._touch()
-                _send_response(self, 200, page_bytes, "text/html; charset=utf-8")
+                _send_response(self, 200, page_holder["html"], "text/html; charset=utf-8")
             elif path == json_path:
                 self._touch()
                 with state_lock:
                     body = state["latest_json"]
                 _send_response(self, 200, body, "application/json; charset=utf-8")
+            elif path == og_path and og_bytes:
+                _send_response(self, 200, og_bytes, "image/png")
             elif path in (shutdown_path, search_path):
                 _send_response(self, 405, b"Method Not Allowed", "text/plain; charset=utf-8", {"Allow": "POST"})
             else:
@@ -332,10 +346,11 @@ def start_dashboard_server(
             _send_response(self, 404, b"", "text/html; charset=utf-8")
 
     server = _bind_loopback(Handler)
-    server._activity = activity  # type: ignore[attr-defined]
-    server._activity_lock = activity_lock  # type: ignore[attr-defined]
     host, port = server.server_address[:2]
     url = f"http://{host}:{port}{html_path}"
+    page_holder["html"] = _render_dashboard_html(token, cfg, canonical_url=url)
+    server._activity = activity  # type: ignore[attr-defined]
+    server._activity_lock = activity_lock  # type: ignore[attr-defined]
 
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
     thread.start()

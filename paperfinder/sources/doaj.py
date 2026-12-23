@@ -51,6 +51,12 @@ def parse_doaj_json(data: bytes) -> list[Paper]:
         if not url and doi:
             url = f"https://doi.org/{doi}"
 
+        authors = [
+            text.clean(a.get("name"))
+            for a in (bib.get("author") or [])
+            if isinstance(a, dict) and text.clean(a.get("name"))
+        ]
+
         papers.append(Paper(
             title=title,
             abstract=abstract,
@@ -65,6 +71,7 @@ def parse_doaj_json(data: bytes) -> list[Paper]:
             language=language,
             is_retracted=False,
             is_oa=True,
+            authors=authors,
         ))
     return papers
 
